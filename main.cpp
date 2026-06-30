@@ -1,5 +1,7 @@
 #include <iostream>
 #include <string>
+#include <sstream>
+#include <thread>
 
 #ifdef _WIN32
 #include <winsock2.h>
@@ -17,6 +19,46 @@
 #endif
 
 using namespace std;
+
+void handleClient(SOCKET clientSocket, LRUCache& cache) {
+    char buffer[512];
+    int bytesReceived = recv(clientSocket, buffer, 512, 0);
+    if (bytesReceived > 0) {
+        string message(buffer, bytesReceived);
+        
+        stringstream ss(message);
+        string command, key, value;
+        ss >> command >> key;
+        string reply;
+        if (command == "SET") {
+            ss >> value;
+            cache.set(key, value);
+            reply = "OK\n";
+        }
+        else if (command == "GET") {
+            string cachedVal = cache.get(key);
+            if (cachedVal.empty()) {
+                reply = "ERR: Key not found\n";
+            } else {
+                reply = cachedVal + "\n";
+            }
+        }
+        else if (command == "DEL") {
+            bool deleted = cache.del(key);
+            if (deleted) {
+                reply = "OK\n";
+            } else {
+                reply = "ERR: Key not found\n";
+            }
+        }
+        else {
+            reply = "ERR: Unknown command\n";
+        }
+        send(clientSocket, reply.c_str(), reply.length(), 0);
+    }
+    closesocket(clientSocket);
+}
+
 
 int main() {
 #ifdef _WIN32
@@ -61,28 +103,16 @@ int main() {
     }
     cout << "Cache Server is listening on port 5000..." << endl;
 
-    SOCKET clientSocket = accept(listenSocket, NULL, NULL);
-    if (clientSocket == INVALID_SOCKET) {
-        cerr << "Accept Failed" << endl;
+   LRUCache cache(100);
+   while(true){
+    SOCKET clientSocket=accept(listenSocket,NULL,NULL);
+    if(clienSocket==INVALID_SOCKET){
+        cerr<<"Accept Failed"<<endl;
+        continue;
+    }
+        thread(handleClient, clientSocket, ref(cache)).detach();
+   }
         closesocket(listenSocket);
-#ifdef _WIN32
-        WSACleanup();
-#endif
-        return 1;
-    }
-    cout << "Successful Connection Established" << endl;
-
-    char buffer[512];
-    int bytesReceived = recv(clientSocket, buffer, 512, 0);
-    if (bytesReceived > 0) {
-        string message(buffer, bytesReceived);
-        cout << "Received message: " << message << endl;
-        string reply = "ACK: " + message;
-        send(clientSocket, reply.c_str(), reply.length(), 0);
-    }
-
-    closesocket(clientSocket);
-    closesocket(listenSocket);
 #ifdef _WIN32
     WSACleanup();
 #endif

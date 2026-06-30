@@ -13,11 +13,13 @@ private:
     size_t capacity;
     list<pair<string, string>> cacheList;
     unordered_map<string, list<pair<string, string>>::iterator> cacheMap;
+    mutex cacheMutex;
 
 public:
     LRUCache(size_t cap) : capacity(cap) {}
 
     string get(const string& key) {
+        lock_guard<mutex> lock(cacheMutex);
         auto it = cacheMap.find(key);
         if (it == cacheMap.end()) {
             return "";
@@ -27,6 +29,7 @@ public:
     }
 
     void set(const string& key, const string& value) {
+        lock_guard<mutex> lock(cacheMutex);
         auto it = cacheMap.find(key);
         if (it != cacheMap.end()) {
             it->second->second = value;
@@ -45,6 +48,7 @@ public:
     }
 
     bool del(const string& key) {
+        lock_guard<mutex> lock(cacheMutex);
         auto it = cacheMap.find(key);
         if (it == cacheMap.end()) {
             return false;
